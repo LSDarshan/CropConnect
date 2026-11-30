@@ -1,0 +1,6 @@
+{
+  "name": "CropConnect",
+  "description": "Voice-first agricultural marketplace connecting farmers directly with buyers through market-price intelligence and competitive buyer offers.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
