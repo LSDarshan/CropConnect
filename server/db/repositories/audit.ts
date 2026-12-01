@@ -5,7 +5,7 @@ export function recordAuditLog(
   db: DatabaseSync,
   input: {
     actorUserId?: number | null;
-    actorRole?: UserRole | 'system' | null;
+    actorRole?: UserRole | 'admin' | 'system' | null;
     action: string;
     entityType: string;
     entityId?: number | null;

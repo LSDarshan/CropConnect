@@ -85,6 +85,8 @@ import {
   createAuthMiddleware,
   type AuthenticatedRequest,
 } from './server/auth/middleware.ts';
+import { seedInitialAgriMartCatalog } from './server/agrimart/repository.ts';
+import { createAgriMartRouter } from './server/agrimart/routes.ts';
 const UPLOAD_ROOT = path.resolve(process.cwd(), 'data', 'uploads');
 
 function ensureUploadDir(): string {
@@ -192,6 +194,7 @@ async function startServer() {
   initializeSchema(db);
   const ingestion = ingestMarketPricesFromCsv(db);
   seedInitialMarketplaceData(db);
+  seedInitialAgriMartCatalog(db);
   console.log(
     `[CropConnect] SQLite ready — ${ingestion.totalRowsInTable} market price records across ${ingestion.distinctCommodities} commodities ingested.`
   );
@@ -199,7 +202,13 @@ async function startServer() {
   const app = express();
   app.use(express.json({ limit: '4mb' }));
 
-  const { optionalAuth, requireAuth, requireRole } = createAuthMiddleware(db);
+  const { optionalAuth, requireAuth, requireRole, requireAdmin } = createAuthMiddleware(db);
+
+  // --- CropConnect AgriMart Marketplace Routes ---
+  app.use(
+    '/api/agrimart',
+    createAgriMartRouter(db, { requireAuth, requireRole, requireAdmin }, cropImageUpload)
+  );
 
   // --- Safe Uploaded Crop Image Serving ---
   app.get('/uploads/:filename', (req, res) => {

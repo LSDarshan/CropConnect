@@ -38,6 +38,7 @@ interface AuthContextValue {
   register: (payload: RegisterPayload) => Promise<AuthUser>;
   logout: () => Promise<void>;
   authFetch: (input: string, init?: RequestInit) => Promise<Response>;
+  refreshCurrentUser: () => Promise<AuthUser | null>;
   refreshNotifications: () => Promise<void>;
   markNotificationAsRead: (id: number) => Promise<void>;
   markAllNotificationsAsRead: () => Promise<void>;
@@ -64,6 +65,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
     [token]
   );
+
+  const refreshCurrentUser = useCallback(async (): Promise<AuthUser | null> => {
+    if (!token) return null;
+    try {
+      const res = await fetch('/api/auth/me', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const parsed = await readJsonSafe<{ user?: AuthUser }>(res);
+      if (parsed.ok && parsed.data.user) {
+        setUser(parsed.data.user);
+        return parsed.data.user;
+      }
+    } catch {
+      // Non-blocking refresh
+    }
+    return null;
+  }, [token]);
 
   const refreshNotifications = useCallback(async () => {
     if (!token) {
@@ -209,6 +227,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       register,
       logout,
       authFetch,
+      refreshCurrentUser,
       refreshNotifications,
       markNotificationAsRead,
       markAllNotificationsAsRead,
@@ -226,6 +245,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       register,
       logout,
       authFetch,
+      refreshCurrentUser,
       refreshNotifications,
       markNotificationAsRead,
       markAllNotificationsAsRead,

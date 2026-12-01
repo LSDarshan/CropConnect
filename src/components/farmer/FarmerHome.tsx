@@ -9,6 +9,7 @@ import {
   Inbox,
   Mic,
   Scale,
+  ShoppingBag,
   Sparkles,
   Sprout,
   Volume2,
@@ -18,6 +19,7 @@ import {
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useVoiceIO } from '../../hooks/useVoiceIO';
+import { AGRIMART_TRANSLATIONS } from '../../i18n/agrimartTranslations';
 import { EXTENSION_TRANSLATIONS } from '../../i18n/extensionTranslations';
 
 export type FarmerSection =
@@ -34,6 +36,7 @@ export type FarmerSection =
   | 'transactions'
   | 'reports'
   | 'rewards'
+  | 'agrimart'
   | 'help';
 
 interface FarmerHomeProps {
@@ -50,6 +53,7 @@ export function FarmerHome({
   const { user } = useAuth();
   const { t, language } = useLanguage();
   const ext = EXTENSION_TRANSLATIONS[language];
+  const mart = AGRIMART_TRANSLATIONS[language];
   const voice = useVoiceIO(language);
 
   const speakHomeGuide = () => {
@@ -165,7 +169,24 @@ export function FarmerHome({
 
       {/* Secondary Farmer Sections — Large, clear, readable buttons */}
       <section aria-label="More farmer sections" className="mt-9 border-t border-slate-200 pt-7">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-6">
+          <button
+            type="button"
+            onClick={() => {
+              voice.stopAudio();
+              onNavigate('agrimart');
+            }}
+            className="col-span-2 flex min-h-[96px] items-center justify-center gap-3.5 rounded-2xl border-2 border-emerald-400 bg-emerald-50/70 p-4 text-left text-emerald-950 transition-colors hover:border-emerald-600 hover:bg-emerald-100/70"
+          >
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-emerald-800 text-white">
+              <ShoppingBag className="h-6 w-6" aria-hidden="true" />
+            </div>
+            <div>
+              <p className="text-sm font-bold leading-snug text-emerald-950">{mart.navAgriMart}</p>
+              <p className="mt-0.5 text-xs font-medium text-emerald-800">{mart.tagline}</p>
+            </div>
+          </button>
+
           <button
             type="button"
             onClick={() => {

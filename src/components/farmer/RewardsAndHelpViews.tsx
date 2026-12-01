@@ -1,18 +1,22 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
-import { ArrowLeft, Award, CheckCircle2, Lock, Volume2 } from 'lucide-react';
+import { ArrowLeft, Award, CheckCircle2, Lock, ShoppingBag, Volume2 } from 'lucide-react';
 import type { RewardsSummary } from '../../../shared/types';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useVoiceIO } from '../../hooks/useVoiceIO';
+import { AGRIMART_TRANSLATIONS } from '../../i18n/agrimartTranslations';
+import { formatInr } from '../../utils/formatters';
 
 interface RewardsViewProps {
   onBack: () => void;
   onRewardUpdated: () => void;
+  onOpenAgriMart?: () => void;
 }
 
-export function RewardsView({ onBack, onRewardUpdated }: RewardsViewProps) {
+export function RewardsView({ onBack, onRewardUpdated, onOpenAgriMart }: RewardsViewProps) {
   const { user, authFetch, openAuthModal } = useAuth();
-  const { t } = useLanguage();
+  const { t, language } = useLanguage();
+  const mart = AGRIMART_TRANSLATIONS[language];
 
   const [summary, setSummary] = useState<RewardsSummary | null>(null);
   const [feedback, setFeedback] = useState('');
@@ -101,13 +105,54 @@ export function RewardsView({ onBack, onRewardUpdated }: RewardsViewProps) {
             </div>
           )}
 
-          {/* Total Points Banner */}
-          <div className="flex items-center justify-between rounded-3xl bg-emerald-800 p-7 text-white">
-            <div>
-              <p className="text-sm font-medium text-emerald-100">{t.totalPointsLabel}</p>
-              <p className="font-numeric mt-1 text-5xl font-bold">{summary?.totalPoints ?? 0}</p>
+          {/* Total Points Banner with AgriMart Wallet Value & CTA */}
+          <div className="rounded-3xl bg-emerald-800 p-6 text-white sm:p-7">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <p className="text-sm font-medium text-emerald-100">{t.totalPointsLabel}</p>
+                <div className="mt-1 flex flex-wrap items-baseline gap-3">
+                  <p className="font-numeric text-5xl font-bold">{summary?.totalPoints ?? 0}</p>
+                  <span className="font-numeric text-base font-semibold text-emerald-100">
+                    ({mart.equivalentValueLabel}: {formatInr(summary?.equivalentDiscountInr ?? 0)})
+                  </span>
+                </div>
+              </div>
+              <Award className="h-14 w-14 text-emerald-200" aria-hidden="true" />
             </div>
-            <Award className="h-14 w-14 text-emerald-200" aria-hidden="true" />
+
+            <div className="mt-5 grid grid-cols-3 gap-3 border-t border-emerald-700/80 pt-4 text-sm">
+              <div>
+                <p className="text-xs text-emerald-200">{mart.earnedPointsLabel}</p>
+                <p className="font-numeric mt-0.5 text-lg font-bold">
+                  {summary?.earnedPoints ?? summary?.totalPoints ?? 0}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-emerald-200">{mart.redeemedPointsLabel}</p>
+                <p className="font-numeric mt-0.5 text-lg font-bold">
+                  {summary?.redeemedPoints ?? 0}
+                </p>
+              </div>
+              <div>
+                <p className="text-xs text-emerald-200">{mart.refundedPointsLabel}</p>
+                <p className="font-numeric mt-0.5 text-lg font-bold">
+                  {summary?.refundedPoints ?? 0}
+                </p>
+              </div>
+            </div>
+
+            {onOpenAgriMart && (
+              <div className="mt-5">
+                <button
+                  type="button"
+                  onClick={onOpenAgriMart}
+                  className="inline-flex min-h-[48px] items-center gap-2 rounded-xl bg-white px-5 text-sm font-bold text-emerald-950 shadow-xs transition-colors hover:bg-emerald-50"
+                >
+                  <ShoppingBag className="h-5 w-5 text-emerald-800" aria-hidden="true" />
+                  <span>{mart.shopWithRewardsCta}</span>
+                </button>
+              </div>
+            )}
           </div>
 
           {/* Achievement Badges */}
@@ -181,23 +226,51 @@ export function RewardsView({ onBack, onRewardUpdated }: RewardsViewProps) {
             </form>
           </section>
 
-          {/* Recent Rewards History */}
+          {/* Unified Recent Rewards & AgriMart Wallet Ledger */}
           <section>
             <h2 className="text-lg font-bold text-slate-900">{t.recentRewardsTitle}</h2>
             <ul className="mt-3 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
-              {(summary?.recentRewards ?? []).map((entry) => (
-                <li key={entry.id} className="flex items-center justify-between gap-4 p-4">
-                  <div>
-                    <p className="text-sm font-semibold text-slate-900">{entry.description}</p>
-                    <p className="font-numeric text-xs text-slate-500">
-                      {entry.createdAt.slice(0, 10)}
-                    </p>
-                  </div>
-                  <span className="font-numeric text-base font-bold text-emerald-800 whitespace-nowrap">
-                    +{entry.points} pts
-                  </span>
-                </li>
-              ))}
+              {summary?.recentWalletTransactions && summary.recentWalletTransactions.length > 0 ? (
+                summary.recentWalletTransactions.map((tx) => (
+                  <li key={tx.id} className="flex items-center justify-between gap-4 p-4">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">{tx.description}</p>
+                      <p className="font-numeric mt-0.5 text-xs text-slate-500">
+                        {tx.createdAt.slice(0, 10)} · {tx.referenceCode}
+                        {tx.orderNumber ? ` · ${tx.orderNumber}` : ''}
+                      </p>
+                    </div>
+                    <div className="text-right whitespace-nowrap">
+                      <span
+                        className={`font-numeric text-base font-bold ${
+                          tx.pointsDelta >= 0 ? 'text-emerald-800' : 'text-amber-800'
+                        }`}
+                      >
+                        {tx.pointsDelta >= 0 ? `+${tx.pointsDelta}` : tx.pointsDelta} pts
+                      </span>
+                      {tx.discountInr > 0 && (
+                        <p className="font-numeric text-xs text-slate-500">
+                          {formatInr(tx.discountInr)}
+                        </p>
+                      )}
+                    </div>
+                  </li>
+                ))
+              ) : (
+                (summary?.recentRewards ?? []).map((entry) => (
+                  <li key={entry.id} className="flex items-center justify-between gap-4 p-4">
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">{entry.description}</p>
+                      <p className="font-numeric text-xs text-slate-500">
+                        {entry.createdAt.slice(0, 10)}
+                      </p>
+                    </div>
+                    <span className="font-numeric text-base font-bold text-emerald-800 whitespace-nowrap">
+                      +{entry.points} pts
+                    </span>
+                  </li>
+                ))
+              )}
             </ul>
           </section>
         </div>

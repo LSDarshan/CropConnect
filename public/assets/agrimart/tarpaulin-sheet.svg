@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="Heavy-Duty Crop Drying Tarpaulin Sheet">
+  <rect width="400" height="300" fill="#f8fafc"/>
+  <ellipse cx="200" cy="256" rx="115" ry="12" fill="#e2e8f0"/>
+  <path d="M90 120 L250 74 L322 146 L162 204 Z" fill="#047857"/>
+  <path d="M90 120 L162 204 L162 228 L90 144 Z" fill="#065f46"/>
+  <path d="M162 204 L322 146 L322 170 L162 228 Z" fill="#064e3b"/>
+  <circle cx="116" cy="126" r="5" fill="#e2e8f0"/>
+  <circle cx="244" cy="88" r="5" fill="#e2e8f0"/>
+  <circle cx="304" cy="146" r="5" fill="#e2e8f0"/>
+  <circle cx="168" cy="192" r="5" fill="#e2e8f0"/>
+</svg>

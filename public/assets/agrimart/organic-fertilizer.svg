@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="Organic Bio Fertilizer 5 kg Pack">
+  <rect width="400" height="300" fill="#f8fafc"/>
+  <ellipse cx="200" cy="256" rx="90" ry="12" fill="#e2e8f0"/>
+  <path d="M128 72 L272 72 L286 244 Q200 256 114 244 Z" fill="#14532d"/>
+  <rect x="128" y="58" width="144" height="20" rx="6" fill="#065f46"/>
+  <rect x="142" y="106" width="116" height="96" rx="14" fill="#ecfdf5"/>
+  <path d="M200 124 C180 144 180 170 200 182 C220 170 220 144 200 124 Z" fill="#059669"/>
+  <path d="M200 132 L200 180" stroke="#ecfdf5" stroke-width="3" stroke-linecap="round"/>
+  <rect x="158" y="190" width="84" height="8" rx="4" fill="#047857" opacity="0.35"/>
+</svg>

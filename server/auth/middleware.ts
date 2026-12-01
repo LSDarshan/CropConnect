@@ -60,5 +60,15 @@ export function createAuthMiddleware(db: DatabaseSync) {
     };
   };
 
-  return { optionalAuth, requireAuth, requireRole };
+  const requireAdmin = (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
+    requireAuth(req, res, () => {
+      if (!req.authUser || !req.authUser.isAdmin) {
+        res.status(403).json({ error: 'Administrator authorization is required for this action.' });
+        return;
+      }
+      next();
+    });
+  };
+
+  return { optionalAuth, requireAuth, requireRole, requireAdmin };
 }

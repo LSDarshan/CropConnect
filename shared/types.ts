@@ -79,6 +79,7 @@ export interface AuthUser {
   phone: string | null;
   email: string | null;
   role: UserRole;
+  isAdmin?: boolean;
   preferredLanguage: LanguageCode;
   farmerProfile?: FarmerProfile;
   buyerProfile?: BuyerProfile;
@@ -402,12 +403,17 @@ export interface RewardEntry {
 
 export interface RewardsSummary {
   totalPoints: number;
+  earnedPoints: number;
+  redeemedPoints: number;
+  refundedPoints: number;
+  equivalentDiscountInr: number;
   badges: Array<{
     code: string;
     unlocked: boolean;
     earnedAt: string | null;
   }>;
   recentRewards: RewardEntry[];
+  recentWalletTransactions: AgriMartRewardTransaction[];
 }
 
 export interface AppNotification {
@@ -426,5 +432,173 @@ export interface AssistantReply {
   replyText: string;
   language: LanguageCode;
   matchedCommodities: CommodityMarketSnapshot[];
-  suggestedAction?: 'check_price' | 'sell_crop' | 'view_offers' | null;
+  matchedAgriMartProducts?: AgriMartProduct[];
+  suggestedAction?: 'check_price' | 'sell_crop' | 'view_offers' | 'open_agrimart' | null;
+}
+
+// --- CropConnect AgriMart Types ---
+
+export type AgriMartOrderStatus =
+  | 'pending'
+  | 'confirmed'
+  | 'processing'
+  | 'shipped'
+  | 'delivered'
+  | 'cancelled'
+  | 'refunded';
+
+export type AgriMartPaymentMethod = 'cod' | 'points_only';
+
+export type AgriMartPaymentStatus = 'pending' | 'paid' | 'refunded';
+
+export type AgriMartRewardEntryType = 'earned' | 'redeemed' | 'refunded';
+
+export interface AgriMartCategory {
+  id: number;
+  slug: string;
+  nameEn: string;
+  nameKn: string;
+  nameHi: string;
+  descriptionEn: string;
+  sortOrder: number;
+  isActive: boolean;
+  productCount?: number;
+}
+
+export interface AgriMartProduct {
+  id: number;
+  sku: string;
+  categoryId: number;
+  categorySlug: string;
+  categoryNameEn: string;
+  categoryNameKn: string;
+  categoryNameHi: string;
+  nameEn: string;
+  nameKn: string;
+  nameHi: string;
+  descriptionEn: string;
+  descriptionKn: string;
+  descriptionHi: string;
+  unitLabel: string;
+  originalPriceInr: number;
+  salePriceInr: number;
+  maxRedeemablePoints: number | null;
+  stockQuantity: number;
+  rating: number | null;
+  ratingCount: number;
+  imageUrl: string;
+  isDemo: boolean;
+  isActive: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AgriMartMarketplaceSettings {
+  pointsPerUnit: number;
+  discountInrPerUnit: number;
+  minRedeemPoints: number;
+  maxDiscountPercent: number;
+  deliveryChargeInr: number;
+  freeDeliveryThresholdInr: number;
+  codEnabled: boolean;
+  updatedAt: string;
+}
+
+export interface AgriMartRewardTransaction {
+  id: string;
+  entryType: AgriMartRewardEntryType;
+  pointsDelta: number;
+  discountInr: number;
+  orderId: number | null;
+  orderNumber: string | null;
+  referenceCode: string;
+  description: string;
+  createdAt: string;
+}
+
+export interface AgriMartWalletSummary {
+  availablePoints: number;
+  equivalentDiscountInr: number;
+  totalEarnedPoints: number;
+  totalRedeemedPoints: number;
+  totalRefundedPoints: number;
+  settings: AgriMartMarketplaceSettings;
+  transactions: AgriMartRewardTransaction[];
+}
+
+export interface AgriMartCartItem {
+  id: number;
+  productId: number;
+  quantity: number;
+  product: AgriMartProduct;
+  lineSubtotalInr: number;
+}
+
+export interface AgriMartCheckoutQuote {
+  subtotalInr: number;
+  deliveryChargesInr: number;
+  freeDeliveryThresholdInr: number;
+  availablePoints: number;
+  requestedPoints: number;
+  appliedPoints: number;
+  minRedeemPoints: number;
+  maxAllowedDiscountInr: number;
+  maxRedeemablePointsForCart: number;
+  rewardDiscountInr: number;
+  finalPayableInr: number;
+  validationError: string | null;
+}
+
+export interface AgriMartCartSummary {
+  items: AgriMartCartItem[];
+  itemCount: number;
+  totalQuantity: number;
+  quote: AgriMartCheckoutQuote;
+}
+
+export interface AgriMartOrderItem {
+  id: number;
+  orderId: number;
+  productId: number;
+  productNameEn: string;
+  productNameKn: string;
+  productNameHi: string;
+  unitLabel: string;
+  unitPriceInr: number;
+  quantity: number;
+  lineTotalInr: number;
+  imageUrl: string;
+}
+
+export interface AgriMartOrder {
+  id: number;
+  orderNumber: string;
+  userId: number;
+  farmerName: string;
+  subtotalInr: number;
+  deliveryChargesInr: number;
+  pointsRedeemed: number;
+  rewardDiscountInr: number;
+  finalPayableInr: number;
+  paymentMethod: AgriMartPaymentMethod;
+  paymentStatus: AgriMartPaymentStatus;
+  orderStatus: AgriMartOrderStatus;
+  recipientName: string;
+  recipientPhone: string;
+  deliveryAddress: string;
+  villageOrCity: string;
+  district: string;
+  pincode: string;
+  notes: string;
+  cancelledReason: string | null;
+  createdAt: string;
+  updatedAt: string;
+  cancelledAt: string | null;
+  items: AgriMartOrderItem[];
+}
+
+export interface AgriMartAdminStatus {
+  isAdmin: boolean;
+  adminConfigured: boolean;
+  envPasscodeConfigured: boolean;
 }

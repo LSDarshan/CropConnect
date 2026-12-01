@@ -23,6 +23,7 @@ import {
   TransactionReportsView,
 } from './components/shared/InvoicesAndReportsViews';
 import { HelpView, RewardsView } from './components/farmer/RewardsAndHelpViews';
+import { AgriMartView } from './components/agrimart/AgriMartView';
 import { BuyerDashboard } from './components/buyer/BuyerDashboard';
 import { readJsonSafe } from './utils/api';
 
@@ -353,7 +354,16 @@ function CropConnectShell() {
         ) : farmerSection === 'rewards' ? (
           <RewardsView
             onBack={() => navigateFarmer('home')}
+            onOpenAgriMart={() => navigateFarmer('agrimart')}
             onRewardUpdated={() => {
+              void refreshFarmerOverview();
+              void refreshNotifications();
+            }}
+          />
+        ) : farmerSection === 'agrimart' ? (
+          <AgriMartView
+            onBack={() => navigateFarmer('home')}
+            onDataChanged={() => {
               void refreshFarmerOverview();
               void refreshNotifications();
             }}

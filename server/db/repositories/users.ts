@@ -16,13 +16,14 @@ interface RawUserRow {
   email: string | null;
   password_hash: string;
   role: UserRole;
+  is_admin: number;
   preferred_language: LanguageCode;
 }
 
 export function getAuthUserById(db: DatabaseSync, userId: number): AuthUser | null {
   const row = db
     .prepare(
-      `SELECT id, full_name, phone, email, role, preferred_language FROM users WHERE id = ?`
+      `SELECT id, full_name, phone, email, role, is_admin, preferred_language FROM users WHERE id = ?`
     )
     .get(userId) as unknown as Omit<RawUserRow, 'password_hash'> | undefined;
 
@@ -34,6 +35,7 @@ export function getAuthUserById(db: DatabaseSync, userId: number): AuthUser | nu
     phone: row.phone ? String(row.phone) : null,
     email: row.email ? String(row.email) : null,
     role: row.role,
+    isAdmin: Number(row.is_admin ?? 0) === 1,
     preferredLanguage: row.preferred_language,
   };
 
@@ -347,6 +349,20 @@ export function seedInitialMarketplaceData(db: DatabaseSync): void {
     actionType: 'crop_listing',
     referenceId: ragiListingId,
     description: 'Published Ragi crop listing',
+  });
+
+  awardRewardPoints(db, {
+    userId: farmer.id,
+    actionType: 'crop_listing',
+    referenceId: onionListingId,
+    description: 'Published Onion crop listing',
+  });
+
+  awardRewardPoints(db, {
+    userId: farmer.id,
+    actionType: 'feedback',
+    referenceId: farmer.id,
+    description: 'Shared starter farmer feedback',
   });
 
   // Two competing offers on Ragi so farmer can immediately compare offers

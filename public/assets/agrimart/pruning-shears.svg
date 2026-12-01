@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="Carbon-Steel Garden Pruning Shears">
+  <rect width="400" height="300" fill="#f8fafc"/>
+  <ellipse cx="200" cy="254" rx="95" ry="12" fill="#e2e8f0"/>
+  <path d="M180 142 C152 100 154 66 196 54 C194 96 200 120 206 142 Z" fill="#64748b"/>
+  <path d="M214 142 C242 98 240 66 200 56 C202 98 196 122 190 142 Z" fill="#94a3b8"/>
+  <circle cx="198" cy="142" r="10" fill="#1e293b"/>
+  <path d="M188 150 C166 178 156 212 162 238" fill="none" stroke="#047857" stroke-width="18" stroke-linecap="round"/>
+  <path d="M208 150 C230 178 240 212 234 238" fill="none" stroke="#065f46" stroke-width="18" stroke-linecap="round"/>
+  <path d="M182 190 Q198 184 214 190" fill="none" stroke="#475569" stroke-width="5" stroke-linecap="round"/>
+</svg>

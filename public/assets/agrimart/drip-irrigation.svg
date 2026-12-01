@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="Drip Irrigation Kit for 0.5 Acre">
+  <rect width="400" height="300" fill="#f8fafc"/>
+  <ellipse cx="200" cy="256" rx="110" ry="12" fill="#e2e8f0"/>
+  <circle cx="200" cy="146" r="80" fill="none" stroke="#1e293b" stroke-width="26"/>
+  <circle cx="200" cy="146" r="54" fill="none" stroke="#334155" stroke-width="10"/>
+  <circle cx="200" cy="146" r="24" fill="#047857"/>
+  <path d="M135 205 L285 205" stroke="#0f172a" stroke-width="12" stroke-linecap="round"/>
+  <path d="M170 212 C164 224 164 234 170 238 C176 234 176 224 170 212 Z" fill="#0284c7"/>
+  <path d="M220 212 C214 224 214 234 220 238 C226 234 226 224 220 212 Z" fill="#0284c7"/>
+  <path d="M270 212 C264 224 264 234 270 238 C276 234 276 224 270 212 Z" fill="#0284c7"/>
+</svg>

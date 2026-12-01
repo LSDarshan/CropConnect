@@ -6,15 +6,22 @@ import {
   Mic,
   Radio,
   Send,
+  ShoppingBag,
   Square,
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import type { AssistantReply, CommodityMarketSnapshot, LanguageCode } from '../../../shared/types';
+import type {
+  AgriMartProduct,
+  AssistantReply,
+  CommodityMarketSnapshot,
+  LanguageCode,
+} from '../../../shared/types';
 import { getLocalizedCropName } from '../../../shared/cropNames';
 import { useAuth } from '../../context/AuthContext';
 import { useLanguage } from '../../context/LanguageContext';
 import { useVoiceIO } from '../../hooks/useVoiceIO';
+import { AGRIMART_TRANSLATIONS } from '../../i18n/agrimartTranslations';
 import { readJsonSafe } from '../../utils/api';
 import { formatInr, formatIsoDate, formatTonnes } from '../../utils/formatters';
 import type { FarmerSection } from './FarmerHome';
@@ -29,6 +36,7 @@ interface ConversationTurn {
   role: 'user' | 'assistant';
   text: string;
   matchedCommodities?: CommodityMarketSnapshot[];
+  matchedAgriMartProducts?: AgriMartProduct[];
   suggestedAction?: AssistantReply['suggestedAction'];
 }
 
@@ -67,6 +75,7 @@ const VOICE_LANGUAGES: Array<{
 
 export function VoiceAssistantView({ onBack, onNavigate }: VoiceAssistantViewProps) {
   const { t, language, setLanguage } = useLanguage();
+  const mart = AGRIMART_TRANSLATIONS[language];
   const { authFetch } = useAuth();
   const voice = useVoiceIO(language);
 
@@ -137,6 +146,7 @@ export function VoiceAssistantView({ onBack, onNavigate }: VoiceAssistantViewPro
           role: 'assistant',
           text: replyText,
           matchedCommodities: parsed.data.matchedCommodities ?? [],
+          matchedAgriMartProducts: parsed.data.matchedAgriMartProducts ?? [],
           suggestedAction: parsed.data.suggestedAction ?? null,
         },
       ]);
@@ -449,6 +459,58 @@ export function VoiceAssistantView({ onBack, onNavigate }: VoiceAssistantViewPro
                   </div>
                 )}
 
+              {turn.role === 'assistant' &&
+                turn.matchedAgriMartProducts &&
+                turn.matchedAgriMartProducts.length > 0 && (
+                  <div className="mt-4 space-y-2.5 border-t border-slate-100 pt-4">
+                    {turn.matchedAgriMartProducts.map((product) => {
+                      const prodName =
+                        language === 'kn-IN'
+                          ? product.nameKn
+                          : language === 'hi-IN'
+                            ? product.nameHi
+                            : product.nameEn;
+                      const catName =
+                        language === 'kn-IN'
+                          ? product.categoryNameKn
+                          : language === 'hi-IN'
+                            ? product.categoryNameHi
+                            : product.categoryNameEn;
+                      return (
+                        <div
+                          key={product.id}
+                          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-sm text-slate-800"
+                        >
+                          <div className="flex items-center gap-3">
+                            <img
+                              src={product.imageUrl}
+                              alt={prodName}
+                              className="h-12 w-12 shrink-0 rounded-lg border border-emerald-200 bg-white object-contain p-1"
+                            />
+                            <div>
+                              <p className="text-base font-bold text-emerald-950">{prodName}</p>
+                              <p className="text-xs text-slate-600">
+                                {catName} · {product.unitLabel}
+                                {product.isDemo ? ` · ${mart.demoItemLabel}` : ''}
+                              </p>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <p className="font-numeric text-base font-bold text-emerald-900">
+                              {formatInr(product.salePriceInr)}
+                            </p>
+                            {product.maxRedeemablePoints && (
+                              <p className="font-numeric text-xs text-slate-600">
+                                {mart.saveUpToPoints} {product.maxRedeemablePoints} pts
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
               {turn.role === 'assistant' && turn.suggestedAction && (
                 <div className="mt-4 flex flex-wrap gap-2">
                   {turn.suggestedAction === 'sell_crop' && (
@@ -478,6 +540,16 @@ export function VoiceAssistantView({ onBack, onNavigate }: VoiceAssistantViewPro
                       {t.navBuyerOffers}
                     </button>
                   )}
+                  {turn.suggestedAction === 'open_agrimart' && (
+                    <button
+                      type="button"
+                      onClick={() => onNavigate('agrimart')}
+                      className="inline-flex min-h-[44px] items-center gap-2 rounded-xl bg-emerald-800 px-4 text-sm font-bold text-white hover:bg-emerald-900"
+                    >
+                      <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                      <span>{mart.openAgriMartAction}</span>
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -489,7 +561,7 @@ export function VoiceAssistantView({ onBack, onNavigate }: VoiceAssistantViewPro
       <div className="mt-7 border-t border-slate-200 pt-6">
         <p className="text-base font-bold text-slate-800">{t.tryAsking}</p>
         <div className="mt-3 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          {t.sampleQuestions.map((q) => (
+          {[...t.sampleQuestions, mart.voiceAgriMartSample].map((q) => (
             <button
               key={q}
               type="button"

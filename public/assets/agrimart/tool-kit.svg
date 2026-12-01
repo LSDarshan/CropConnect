@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 300" role="img" aria-label="5-Piece Heavy-Duty Farming Tool Kit">
+  <rect width="400" height="300" fill="#f8fafc"/>
+  <ellipse cx="200" cy="256" rx="115" ry="12" fill="#e2e8f0"/>
+  <rect x="88" y="112" width="224" height="132" rx="16" fill="#064e3b"/>
+  <rect x="156" y="88" width="88" height="28" rx="10" fill="none" stroke="#1e293b" stroke-width="10"/>
+  <rect x="104" y="128" width="192" height="98" rx="10" fill="#ecfdf5"/>
+  <rect x="132" y="144" width="16" height="64" rx="6" fill="#b45309"/>
+  <path d="M122 146 L158 146 L146 122 L134 122 Z" fill="#475569"/>
+  <rect x="192" y="144" width="16" height="64" rx="6" fill="#b45309"/>
+  <path d="M174 146 L226 146 L226 134 L174 134 Z" fill="#475569"/>
+  <rect x="252" y="144" width="16" height="64" rx="6" fill="#b45309"/>
+  <path d="M242 146 L242 126 M260 146 L260 124 M278 146 L278 126" stroke="#475569" stroke-width="5" stroke-linecap="round"/>
+</svg>

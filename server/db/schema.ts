@@ -243,6 +243,129 @@ export function initializeSchema(db: DatabaseSync): void {
     CREATE INDEX IF NOT EXISTS idx_invoices_buyer ON invoices (buyer_id, generated_at DESC);
     CREATE INDEX IF NOT EXISTS idx_reports_user ON transaction_reports (user_id, created_at DESC);
     CREATE INDEX IF NOT EXISTS idx_audit_entity ON audit_logs (entity_type, entity_id);
+
+    -- CropConnect AgriMart Marketplace Tables
+    CREATE TABLE IF NOT EXISTS agrimart_categories (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      slug TEXT NOT NULL UNIQUE,
+      name_en TEXT NOT NULL,
+      name_kn TEXT NOT NULL,
+      name_hi TEXT NOT NULL,
+      description_en TEXT NOT NULL DEFAULT '',
+      sort_order INTEGER NOT NULL DEFAULT 0,
+      is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS agrimart_products (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      sku TEXT NOT NULL UNIQUE,
+      category_id INTEGER NOT NULL REFERENCES agrimart_categories(id) ON DELETE RESTRICT,
+      name_en TEXT NOT NULL,
+      name_kn TEXT NOT NULL,
+      name_hi TEXT NOT NULL,
+      description_en TEXT NOT NULL DEFAULT '',
+      description_kn TEXT NOT NULL DEFAULT '',
+      description_hi TEXT NOT NULL DEFAULT '',
+      unit_label TEXT NOT NULL DEFAULT '1 unit',
+      original_price_inr REAL NOT NULL CHECK (original_price_inr > 0),
+      sale_price_inr REAL NOT NULL CHECK (sale_price_inr > 0),
+      max_redeemable_points INTEGER,
+      stock_quantity INTEGER NOT NULL DEFAULT 0 CHECK (stock_quantity >= 0),
+      rating REAL,
+      rating_count INTEGER NOT NULL DEFAULT 0,
+      image_url TEXT NOT NULL,
+      is_demo INTEGER NOT NULL DEFAULT 1 CHECK (is_demo IN (0, 1)),
+      is_active INTEGER NOT NULL DEFAULT 1 CHECK (is_active IN (0, 1)),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE TABLE IF NOT EXISTS agrimart_marketplace_settings (
+      id INTEGER PRIMARY KEY CHECK (id = 1),
+      points_per_unit INTEGER NOT NULL DEFAULT 100 CHECK (points_per_unit > 0),
+      discount_inr_per_unit REAL NOT NULL DEFAULT 10 CHECK (discount_inr_per_unit > 0),
+      min_redeem_points INTEGER NOT NULL DEFAULT 100 CHECK (min_redeem_points >= 0),
+      max_discount_percent REAL NOT NULL DEFAULT 50 CHECK (max_discount_percent >= 0 AND max_discount_percent <= 100),
+      delivery_charge_inr REAL NOT NULL DEFAULT 40 CHECK (delivery_charge_inr >= 0),
+      free_delivery_threshold_inr REAL NOT NULL DEFAULT 1000 CHECK (free_delivery_threshold_inr >= 0),
+      cod_enabled INTEGER NOT NULL DEFAULT 1 CHECK (cod_enabled IN (0, 1)),
+      admin_passcode_hash TEXT,
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    INSERT OR IGNORE INTO agrimart_marketplace_settings (
+      id, points_per_unit, discount_inr_per_unit, min_redeem_points,
+      max_discount_percent, delivery_charge_inr, free_delivery_threshold_inr, cod_enabled
+    ) VALUES (1, 100, 10, 100, 50, 40, 1000, 1);
+
+    CREATE TABLE IF NOT EXISTS agrimart_cart_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      product_id INTEGER NOT NULL REFERENCES agrimart_products(id) ON DELETE CASCADE,
+      quantity INTEGER NOT NULL CHECK (quantity > 0),
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      UNIQUE (user_id, product_id)
+    );
+
+    CREATE TABLE IF NOT EXISTS agrimart_orders (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      order_number TEXT NOT NULL UNIQUE,
+      idempotency_key TEXT UNIQUE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+      subtotal_inr REAL NOT NULL CHECK (subtotal_inr >= 0),
+      delivery_charges_inr REAL NOT NULL DEFAULT 0 CHECK (delivery_charges_inr >= 0),
+      points_redeemed INTEGER NOT NULL DEFAULT 0 CHECK (points_redeemed >= 0),
+      reward_discount_inr REAL NOT NULL DEFAULT 0 CHECK (reward_discount_inr >= 0),
+      final_payable_inr REAL NOT NULL CHECK (final_payable_inr >= 0),
+      payment_method TEXT NOT NULL CHECK (payment_method IN ('cod', 'points_only')),
+      payment_status TEXT NOT NULL DEFAULT 'pending' CHECK (payment_status IN ('pending', 'paid', 'refunded')),
+      order_status TEXT NOT NULL DEFAULT 'confirmed' CHECK (order_status IN ('pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'refunded')),
+      recipient_name TEXT NOT NULL,
+      recipient_phone TEXT NOT NULL,
+      delivery_address TEXT NOT NULL,
+      village_or_city TEXT NOT NULL DEFAULT '',
+      district TEXT NOT NULL DEFAULT '',
+      pincode TEXT NOT NULL DEFAULT '',
+      notes TEXT NOT NULL DEFAULT '',
+      cancelled_reason TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+      cancelled_at TEXT
+    );
+
+    CREATE TABLE IF NOT EXISTS agrimart_order_items (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      order_id INTEGER NOT NULL REFERENCES agrimart_orders(id) ON DELETE CASCADE,
+      product_id INTEGER NOT NULL REFERENCES agrimart_products(id) ON DELETE RESTRICT,
+      product_name_en TEXT NOT NULL,
+      product_name_kn TEXT NOT NULL,
+      product_name_hi TEXT NOT NULL,
+      unit_label TEXT NOT NULL,
+      unit_price_inr REAL NOT NULL CHECK (unit_price_inr > 0),
+      quantity INTEGER NOT NULL CHECK (quantity > 0),
+      line_total_inr REAL NOT NULL CHECK (line_total_inr >= 0),
+      image_url TEXT NOT NULL
+    );
+
+    CREATE TABLE IF NOT EXISTS agrimart_reward_transactions (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      order_id INTEGER REFERENCES agrimart_orders(id) ON DELETE SET NULL,
+      entry_type TEXT NOT NULL CHECK (entry_type IN ('redeemed', 'refunded')),
+      points_delta INTEGER NOT NULL,
+      discount_inr REAL NOT NULL DEFAULT 0,
+      reference_code TEXT NOT NULL UNIQUE,
+      idempotency_key TEXT NOT NULL UNIQUE,
+      description TEXT NOT NULL,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_agrimart_products_category ON agrimart_products (category_id, is_active);
+    CREATE INDEX IF NOT EXISTS idx_agrimart_cart_user ON agrimart_cart_items (user_id);
+    CREATE INDEX IF NOT EXISTS idx_agrimart_orders_user ON agrimart_orders (user_id, created_at DESC);
+    CREATE INDEX IF NOT EXISTS idx_agrimart_reward_tx_user ON agrimart_reward_transactions (user_id, created_at DESC);
   `);
 
   applyAdditiveColumnMigrations(db);
@@ -254,6 +377,11 @@ function getColumnNames(db: DatabaseSync, tableName: string): Set<string> {
 }
 
 function applyAdditiveColumnMigrations(db: DatabaseSync): void {
+  const userCols = getColumnNames(db, 'users');
+  if (!userCols.has('is_admin')) {
+    db.exec('ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0 CHECK (is_admin IN (0, 1))');
+  }
+
   const offerCols = getColumnNames(db, 'buyer_offers');
   if (!offerCols.has('additional_charges_inr')) {
     db.exec('ALTER TABLE buyer_offers ADD COLUMN additional_charges_inr REAL');

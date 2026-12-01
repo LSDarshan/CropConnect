@@ -1,6 +1,7 @@
 import { ThinkingLevel } from '@google/genai';
 import type { DatabaseSync } from 'node:sqlite';
 import type {
+  AgriMartProduct,
   AssistantReply,
   AuthUser,
   BuyerOffer,
@@ -15,6 +16,9 @@ import {
 } from '../db/repositories/marketPrices.ts';
 import { listFarmerListings } from '../db/repositories/listings.ts';
 import { listOffersForFarmer } from '../db/repositories/offers.ts';
+import { getFarmerRewardBalanceBreakdown } from '../db/repositories/rewards.ts';
+import { getMarketplaceSettings, listProducts } from '../agrimart/repository.ts';
+import { computeAgriMartCheckoutQuote } from '../agrimart/redemption.ts';
 import { getGeminiClient, withGeminiRetry } from './geminiClient.ts';
 
 async function generateAssistantText(prompt: string, systemInstruction: string): Promise<string> {
@@ -111,11 +115,44 @@ function serializeSnapshotsForPrompt(snapshots: CommodityMarketSnapshot[]): stri
     .join('\n\n');
 }
 
+const AGRIMART_INTENT_REGEX =
+  /(agrimart|agri mart|shop|buy|tool|fertilizer|manure|seed|spray|sprayer|irrigation|drip|safety|glove|tarpaulin|point|redeem|reward|discount|ಅಗ್ರಿಮಾರ್ಟ್|ಖರೀದ|ಗೊಬ್ಬರ|ಬೀಜ|ಉಪಕರಣ|ಸಿಂಪಡ|ನೀರಾವರಿ|ಸುರಕ್ಷತ|ಪಾಯಿಂಟ್|ಅಂಕ|ಬಹುಮಾನ|रिवॉर्ड|पॉइंट|खाद|उर्वरक|बीज|औजार|उपकरण|स्प्रेयर|सिंचाई|खरीद|छूट)/i;
+
+const CATEGORY_KEYWORD_MAP: Array<{ slug: string; pattern: RegExp }> = [
+  { slug: 'fertilizers', pattern: /(fertilizer|urea|bio|npk|ಗೊಬ್ಬರ|ರಸಗೊಬ್ಬರ|खाद|उर्वरक)/i },
+  { slug: 'organic-manure', pattern: /(manure|neem|compost|ಸಾವಯವ|ಬೇವಿನ|जैविक|खाद|नीम)/i },
+  { slug: 'seeds', pattern: /(seed|ಬೀಜ|बीज)/i },
+  { slug: 'sprayers', pattern: /(spray|sprayer|ಸಿಂಪಡ|स्प्रेयर|छिड़काव)/i },
+  { slug: 'farming-tools', pattern: /(tool|shears|sickle|kit|ಉಪಕರಣ|ಕತ್ತರಿ|औजार|उपकरण|कटर)/i },
+  { slug: 'irrigation-equipment', pattern: /(irrigation|drip|pipe|ನೀರಾವರಿ|ಹನಿ|सिंचाई|ड्रिप)/i },
+  { slug: 'safety-equipment', pattern: /(safety|mask|glove|goggle|ಸುರಕ್ಷತ|सुरक्षा)/i },
+  { slug: 'other-essentials', pattern: /(tarpaulin|sheet|ಟಾರ್ಪಾಲಿನ್|तिरपाल)/i },
+];
+
+function matchAgriMartProductsForQuery(db: DatabaseSync, question: string): AgriMartProduct[] {
+  if (!AGRIMART_INTENT_REGEX.test(question)) {
+    return [];
+  }
+  const matchedSlugs = CATEGORY_KEYWORD_MAP.filter((entry) => entry.pattern.test(question)).map(
+    (e) => e.slug
+  );
+  const allProducts = listProducts(db, { inStockOnly: true });
+  if (matchedSlugs.length > 0) {
+    const filtered = allProducts.filter((p) => matchedSlugs.includes(p.categorySlug));
+    if (filtered.length > 0) return filtered.slice(0, 6);
+  }
+  return allProducts.slice(0, 6);
+}
+
 function detectSuggestedAction(
   query: string,
-  matchedSnapshots: CommodityMarketSnapshot[]
+  matchedSnapshots: CommodityMarketSnapshot[],
+  matchedAgriMartProducts: AgriMartProduct[]
 ): AssistantReply['suggestedAction'] {
   const lower = query.toLowerCase();
+  if (matchedAgriMartProducts.length > 0 || AGRIMART_INTENT_REGEX.test(lower)) {
+    return 'open_agrimart';
+  }
   if (/(sell|list|ಮಾರ|ಮಾರಾಟ|बेच|लिस्ट)/i.test(lower)) {
     return 'sell_crop';
   }
@@ -148,11 +185,17 @@ export async function runAgriculturalAssistant(
     matchedCommodityNames.length > 0
       ? listCommoditySnapshots(db, { commodities: matchedCommodityNames })
       : [];
+  const matchedAgriMartProducts = matchAgriMartProductsForQuery(db, question);
 
   const summary = getMarketDatasetSummary(db);
 
   let farmerContext = '';
+  let availableRewardPoints: number | null = null;
   if (input.user && input.user.role === 'farmer') {
+    const balance = getFarmerRewardBalanceBreakdown(db, input.user.id);
+    availableRewardPoints = balance.availablePoints;
+    farmerContext += `\nFarmer's AgriMart Reward Balance: ${balance.availablePoints} points available (Earned: ${balance.earnedPoints}, Redeemed: ${balance.redeemedPoints}, Refunded: ${balance.refundedPoints}).`;
+
     const listings = listFarmerListings(db, input.user.id).slice(0, 5);
     const offers = listOffersForFarmer(db, input.user.id)
       .filter((o) => o.status === 'pending')
@@ -176,6 +219,32 @@ export async function runAgriculturalAssistant(
     }
   }
 
+  let agriMartContext = '';
+  if (matchedAgriMartProducts.length > 0) {
+    const settings = getMarketplaceSettings(db);
+    const pointsForPreview = availableRewardPoints ?? 0;
+    const productLines = matchedAgriMartProducts.map((p) => {
+      const maxQuote = computeAgriMartCheckoutQuote({
+        subtotalInr: p.salePriceInr,
+        availablePoints: pointsForPreview,
+        requestedPoints: Math.min(
+          pointsForPreview,
+          p.maxRedeemablePoints ?? pointsForPreview
+        ),
+        productMaxPointsSum: p.maxRedeemablePoints,
+        settings,
+      });
+      const pointsHint =
+        availableRewardPoints !== null
+          ? maxQuote.appliedPoints > 0
+            ? `With farmer's ${availableRewardPoints} pts, can redeem ${maxQuote.appliedPoints} pts for ₹${maxQuote.rewardDiscountInr.toFixed(0)} off (product payable after discount: ₹${(p.salePriceInr - maxQuote.rewardDiscountInr).toFixed(0)} + ₹${maxQuote.deliveryChargesInr.toFixed(0)} delivery if applicable).`
+            : `Farmer has ${availableRewardPoints} pts (minimum ${settings.minRedeemPoints} pts needed to redeem).`
+          : `Demo catalog item (sign in as a farmer to redeem points).`;
+      return `- ${p.nameEn} [Category: ${p.categoryNameEn}]: Price ₹${p.salePriceInr} (Orig ₹${p.originalPriceInr}), Stock: ${p.stockQuantity} ${p.unitLabel}. ${pointsHint}`;
+    });
+    agriMartContext = `AGRIMART REWARD STORE CATALOG (Conversion: ${settings.pointsPerUnit} pts = ₹${settings.discountInrPerUnit} discount, Min redeem: ${settings.minRedeemPoints} pts, Max discount: ${settings.maxDiscountPercent}% of product price):\n${productLines.join('\n')}`;
+  }
+
   const conversationSnippet = (input.history ?? [])
     .slice(-4)
     .map((m) => `${m.role === 'user' ? 'Farmer' : 'CropConnect'}: ${m.text}`)
@@ -187,18 +256,18 @@ ${languageDirective(effectiveLanguage)}
 
 STRICT DATA ACCURACY RULES:
 1. Only cite market prices from the VERIFIED CSV MARKET RECORDS provided below.
-2. NEVER invent prices, mandi names, market names, or district-specific prices. The dataset contains report-level aggregated figures only.
-3. Always distinguish Minimum Support Price (MSP) from Modal Market Price.
-4. Always mention the exact price date from the dataset (for example, 28 Nov 2026 — localized in Kannada/Hindi when answering in Kannada/Hindi). NEVER claim an older report date is "today's live price".
-5. If MSP or a date's modal price is listed as UNAVAILABLE (for example, Onion, Potato, and Tomato have no MSP in the dataset), clearly say it is not available in the report.
-6. If the farmer asks about a crop NOT in the dataset (${summary.totalCommodities} tracked commodities), politely say that crop's market price is not available in the current report.
-7. NEVER guarantee future prices and NEVER automatically accept offers or make financial decisions for the farmer.
-8. Keep responses concise (3 to 5 clear sentences, plain text without markdown asterisks or bullet symbols) so they read naturally aloud with text-to-speech.
+2. Only cite AgriMart products, prices, stock, and reward discounts from the AGRIMART REWARD STORE CATALOG provided below. Clearly note that starter products are demo marketplace items where applicable, and never invent prices or stock.
+3. NEVER invent mandi names, market names, or district-specific prices.
+4. Always distinguish Minimum Support Price (MSP) from Modal Market Price, and mention the exact dataset price date.
+5. If MSP or a date's modal price is listed as UNAVAILABLE, clearly say it is not available in the report.
+6. NEVER guarantee future prices and NEVER automatically accept offers or place orders without farmer confirmation.
+7. Keep responses concise (3 to 5 clear sentences, plain text without markdown asterisks or bullet symbols) so they read naturally aloud with text-to-speech.
 `.trim();
 
   const prompt = [
     `DATASET OVERVIEW: Report Date ${summary.reportDate ?? 'Unknown'}, Source: ${summary.sourceReport ?? 'Uploaded CSV'}, Tracked commodities (${summary.totalCommodities}): ${summary.commodityGroups.map((g) => g.group).join(', ')}.`,
     `VERIFIED CSV MARKET RECORDS MATCHING THIS QUESTION:\n${serializeSnapshotsForPrompt(matchedSnapshots)}`,
+    agriMartContext,
     farmerContext ? `FARMER ACCOUNT CONTEXT:${farmerContext}` : '',
     conversationSnippet ? `RECENT CONVERSATION:\n${conversationSnippet}` : '',
     `FARMER QUESTION: ${question}`,
@@ -215,7 +284,8 @@ STRICT DATA ACCURACY RULES:
     replyText,
     language: effectiveLanguage,
     matchedCommodities: matchedSnapshots,
-    suggestedAction: detectSuggestedAction(question, matchedSnapshots),
+    matchedAgriMartProducts,
+    suggestedAction: detectSuggestedAction(question, matchedSnapshots, matchedAgriMartProducts),
   };
 }
 
